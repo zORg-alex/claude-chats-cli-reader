@@ -5,10 +5,12 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
+import { brief } from './brief.mjs';
 
 const usage = `claude-chats [--home DIR] <command> [options]
   list [--project TEXT] [--search TEXT] [--tree]
   read <chatId> [--agent ID] [--users] [--turns A-B | --tail N] [--offset N] [--max N]
+  brief <chatId> [--agent ID] [--tail N] [--model NAME] [--endpoint URL]
   grep <text> [--id chatId] [--project TEXT] [--users] [--agents] [--limit N]
   stats <chatId> [--agent ID]
   files <chatId>`;
@@ -18,6 +20,7 @@ const optionTypes = {
   agent: 'string', users: 'boolean', turns: 'string', tail: 'string',
   offset: 'string', max: 'string', id: 'string', agents: 'boolean', limit: 'string',
   help: 'boolean', version: 'boolean',
+  model: 'string', endpoint: 'string',
 };
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const SAMPLE = 128 * 1024;
@@ -231,11 +234,12 @@ async function main() {
   const { values: opts, positionals: [command, arg, ...extra] } = parseArgs({
     allowPositionals: true, options: Object.fromEntries(Object.entries(optionTypes).map(([key, type]) => [key, { type }])),
   });
-  if (opts.version) return console.log('claude-chats 0.1.0');
+  if (opts.version) return console.log('claude-chats 0.2.0');
   if (!command || opts.help || command === 'help') return console.log(usage);
   const flags = {
     list: ['project', 'search', 'tree'], grep: ['id', 'project', 'users', 'agents', 'limit'],
     read: ['agent', 'users', 'turns', 'tail', 'offset', 'max'], stats: ['agent'], files: [],
+    brief: ['agent', 'tail', 'model', 'endpoint'],
   };
   if (!Object.hasOwn(flags, command)) throw new Error(`unknown command: ${command}`);
   if (extra.length || (command === 'list' ? arg !== undefined : !arg)) throw new Error(usage);
@@ -260,6 +264,13 @@ async function main() {
   }
   const source = opts.agent ? select(await agents(chat), opts.agent.replace(/^agent-/i, ''), 'agent ID') : chat;
   if (command === 'read') return read(source.file, opts, Boolean(opts.agent));
+  if (command === 'brief') {
+    return console.log(await brief(messages(source.file, Boolean(opts.agent)), {
+      model: opts.model ?? process.env.CLAUDE_CHATS_MODEL,
+      endpoint: opts.endpoint ?? 'http://127.0.0.1:11434',
+      tail: number(opts.tail, 12, 1),
+    }));
+  }
   const metadata = await sample(chat);
   let turns = 0, user = 0, assistant = 0, bytes = 0, first = '', last = '';
   for await (const item of messages(source.file, Boolean(opts.agent))) {

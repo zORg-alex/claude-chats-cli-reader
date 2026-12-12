@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 const cli = fileURLToPath(new URL('../claude-chats.mjs', import.meta.url));
 
@@ -54,4 +56,50 @@ test('discovers and reads project chats and their child transcripts', async (t) 
   const page = run('read', id, '--max', String(emojiByte + 2));
   assert.match(page.stderr, new RegExp(`--offset ${emojiByte}\\b`));
   assert.equal(page.stdout + run('read', id, '--offset', String(emojiByte)).stdout, all);
+
+  const requests = [];
+  let local = true;
+  let turn = 2;
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    requests.push({ url: req.url, body: JSON.parse(body) });
+    const result = req.url === '/api/show'
+      ? { details: { parameter_size: '4B', quantization_level: 'Q4_K_M' }, remote_model: local ? '' : 'hosted' }
+      : { message: { content: JSON.stringify({
+        Decisions: [{ text: 'Keep the second decision.', turns: [turn] }],
+        'Files mentioned': [], 'Unresolved issues': [], 'Next steps': [],
+      }) } };
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify(result));
+  });
+  t.after(() => server.close());
+  await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
+  const endpoint = `http://127.0.0.1:${server.address().port}`;
+  const runBrief = (url = endpoint) => promisify(execFile)(process.execPath, [
+    cli, '--home', home, 'brief', id, '--tail', '1', '--model', 'test-model', '--endpoint', url,
+  ]);
+  const handoff = await runBrief();
+  assert.match(handoff.stdout, /Keep the second decision\. \(T2\)/);
+  assert.deepEqual(requests.map(call => call.url), ['/api/show', '/api/chat']);
+  const input = requests[1].body.messages[1].content;
+  assert.match(input, /Second decision/);
+  assert.doesNotMatch(input, /First decision|hidden/);
+
+  await writeFile(main, JSON.stringify(row('user', 'x', 'Early ' + '😀'.repeat(5000) + ' Latest')));
+  turn = 1;
+  const bounded = await runBrief();
+  assert.match(bounded.stdout, /size-limited excerpt/);
+  const clipped = requests.at(-1).body.messages[1].content;
+  assert.ok(Buffer.byteLength(clipped) <= 12000);
+  assert.match(clipped, /Latest/);
+  assert.doesNotMatch(clipped, /Early|\uFFFD/);
+
+  turn = 99;
+  await assert.rejects(runBrief(), /invalid turn citations/);
+  local = false;
+  const before = requests.length;
+  await assert.rejects(runBrief(), /local weights/);
+  assert.deepEqual(requests.slice(before).map(call => call.url), ['/api/show']);
+  await assert.rejects(runBrief('https://example.com'), /loopback HTTP origin/);
 });
