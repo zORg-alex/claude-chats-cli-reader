@@ -1,8 +1,16 @@
 # claude-chats
 
 Read local Claude Code history with the same core commands as `codex-chats`.
-Requires Node.js 20 or later, with no npm packages. Run `claude-chats.cmd`
-on Windows or `node claude-chats.mjs` on any platform.
+Build the native executable with Rust and Cargo. The executable runs without Node.js.
+
+```powershell
+cargo build --release --locked
+.\claude-chats.cmd --version
+```
+
+The Windows launcher uses `target/release/claude-chats.exe`. You can copy that
+executable to a directory on your PATH. On macOS and Linux, run
+`./target/release/claude-chats`.
 
 ## Pick up a project
 
@@ -76,4 +84,5 @@ visible assistant text from before and after tool calls. Turn selection reflects
 the saved transcript and does not reconstruct Claude's branch state after a rewind.
 Use focused commands to keep Claude history out of the active context until needed.
 
-Run `node --test` from this directory to test with synthetic transcripts.
+Run `cargo test --locked` from this directory to test with synthetic transcripts
+and a loopback Ollama stub.
