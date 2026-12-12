@@ -76,8 +76,8 @@ test('discovers and reads project chats and their child transcripts', async (t) 
   t.after(() => server.close());
   await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
-  const runBrief = (url = endpoint) => promisify(execFile)(process.execPath, [
-    cli, '--home', home, 'brief', id, '--tail', '1', '--model', 'test-model', '--endpoint', url,
+  const runBrief = (url = endpoint, tail = ['--tail', '1']) => promisify(execFile)(process.execPath, [
+    cli, '--home', home, 'brief', id, ...tail, '--model', 'test-model', '--endpoint', url,
   ]);
   const handoff = await runBrief();
   assert.match(handoff.stdout, /Keep the second decision\. \(T2\)/);
@@ -85,6 +85,7 @@ test('discovers and reads project chats and their child transcripts', async (t) 
   const input = requests[1].body.messages[1].content;
   assert.match(input, /Second decision/);
   assert.doesNotMatch(input, /First decision|hidden/);
+  assert.match((await runBrief(endpoint, [])).stdout, /Based on T1–T2\./);
 
   await writeFile(main, JSON.stringify(row('user', 'x', 'Early ' + '😀'.repeat(5000) + ' Latest')));
   turn = 1;

@@ -45,7 +45,7 @@ export async function brief(messages, { model, endpoint, tail }) {
   const marker = '[Earlier text clipped]\n';
   const excerpt = [];
   let total = 0;
-  let lastSizeOmission = -1;
+  let lastSizeOmission = null;
   for await (const item of messages) {
     const label = `T${item.turn} ${item.role}\n`;
     const body = Buffer.from(item.message);
@@ -81,7 +81,8 @@ export async function brief(messages, { model, endpoint, tail }) {
   const validTurns = new Set(excerpt.map(item => item.turn));
   const first = excerpt[0].turn;
   const last = excerpt.at(-1).turn;
-  const clipped = lastSizeOmission > last - tail || excerpt.some(item => item.clipped);
+  const clipped = (lastSizeOmission !== null && lastSizeOmission > last - tail) ||
+    excerpt.some(item => item.clipped);
   const coverage = clipped ? ', size-limited excerpt' : '';
   const output = [`# Handoff brief\n\nBased on T${first}–T${last}${coverage}.\n`];
   for (const section of sections) {
