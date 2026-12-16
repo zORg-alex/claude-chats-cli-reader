@@ -37,6 +37,7 @@ Read selected turns first and inspect a subagent only when its work is relevant.
 | `grep TEXT` | Case-insensitive literal search. Use `--id CHAT_ID`, `--project TEXT`, `--users`, `--agents` and `--limit N` (default 50) to narrow results. |
 | `stats CHAT_ID` | Project path, title, sampled branch, turn and message counts, text bytes and time range. Optional `--agent ID`. |
 | `files CHAT_ID` | Paths to the session transcript and its subagent transcripts. |
+| `handoff CHAT_ID "TASK"` | Resume the existing Claude Code session in its recorded working directory and wait for its report. |
 
 Chat and agent IDs accept unambiguous prefixes. Read output defaults to 60,000
 UTF-8 bytes. If truncated, repeat the same command with the reported
@@ -65,6 +66,20 @@ have its model weights and manages its own logs. The endpoint defaults to
 `http://127.0.0.1:11434`. Use `--endpoint` for another loopback HTTP port.
 The CLI checks model metadata before sending transcript text. For server-wide
 local-only mode, see [Ollama's cloud settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+
+## Send a handoff to Claude Code
+
+Use an idle top-level session and an authenticated Claude Code CLI.
+
+```powershell
+.\claude-chats.cmd handoff CHAT_ID "Review the retry change. Report findings and tests."
+```
+
+Use `--claude FULL_PATH` or set `CLAUDE_CHATS_CLAUDE` if the native CLI is
+off PATH. The command uses Claude's default permission mode. Pass
+`--accept-edits` for authorized work that requires file edits. Claude appends
+the task and result to its own session history and works in the existing
+checkout. If interrupted after launch, check the session before retrying.
 
 ## Storage and behavior
 

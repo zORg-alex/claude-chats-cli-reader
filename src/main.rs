@@ -1,4 +1,5 @@
 mod brief;
+mod handoff;
 mod history;
 
 use anyhow::{Context, Result, ensure};
@@ -67,6 +68,17 @@ enum Command {
     },
     /// Show transcript file paths
     Files { id: String },
+    /// Send a task to an existing Claude session and wait for its report
+    Handoff {
+        id: String,
+        task: String,
+        /// Path to the native Claude Code executable
+        #[arg(long)]
+        claude: Option<PathBuf>,
+        /// Use Claude Code's acceptEdits permission mode for this task
+        #[arg(long)]
+        accept_edits: bool,
+    },
     /// Generate a cited handoff using local Ollama
     Brief {
         id: String,
@@ -444,6 +456,15 @@ fn run() -> Result<()> {
             for agent in agents(chat)? {
                 writeln!(out, "{}", agent.path.display())?;
             }
+        }
+        Command::Handoff {
+            id,
+            task,
+            claude,
+            accept_edits,
+        } => {
+            let report = handoff::send(chat(&id)?, &home, &task, claude, accept_edits)?;
+            writeln!(out, "{report}")?;
         }
         Command::Brief {
             id,

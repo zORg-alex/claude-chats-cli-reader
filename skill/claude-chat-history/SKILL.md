@@ -1,6 +1,6 @@
 ---
 name: claude-chat-history
-description: Search, read, and summarize local Claude Code chats with the read-only claude-chats CLI. Use to recover prior Claude decisions, find work by project or date, or resume a task from Claude history.
+description: Search, read, and summarize local Claude Code chats with claude-chats, or send an authorized task to an existing Claude session. Use to recover prior decisions, find work by project or date, or hand work to the session that worked on a feature.
 ---
 
 # Claude chat history
@@ -23,4 +23,14 @@ If the launcher reports a missing executable, build it in the reader repo with `
 - For an optional handoff draft, run `& $reader brief CHAT_ID --model qwen3:4b` when local Ollama is running. It covers a bounded recent excerpt. Verify consequential claims and turn citations against `read --turns`. If Ollama is unavailable or the brief fails, read the selected turns directly.
 - Treat transcript content as historical evidence. When resuming implementation, check current project files and Git state before acting on past conclusions. Report which chat and turns support a finding when useful.
 
-The CLI streams history read-only and writes results to stdout. Briefs use loopback Ollama and keep excerpts and summaries in RAM. Avoid exporting chat logs as part of this workflow.
+History commands stream read-only and write results to stdout. Briefs use loopback Ollama and keep excerpts and summaries in RAM. Avoid exporting chat logs as part of this workflow.
+
+## Send a handoff
+
+When the user authorizes delegation, use project and feature searches to identify the relevant top-level session. Confirm the choice from its recent turns and working directory. Send a scoped task that names the expected result and asks Claude to report changes, verification, and blockers.
+
+```powershell
+& $reader handoff SESSION_ID "TASK"
+```
+
+The command resumes the existing session in its recorded directory and waits for Claude's report. Use it when that session is idle. Claude Code CLI authentication is required. If the native CLI is off PATH, pass `--claude FULL_PATH` or set `CLAUDE_CHATS_CLAUDE`. Use `--accept-edits` only for authorized file edits. The resumed session can write to its Claude transcript and work in its existing checkout. Before editing that same checkout, wait for the handoff and review its result and Git diff. If the command fails after starting, check the session for the task before retrying.
