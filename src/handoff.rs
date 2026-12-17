@@ -6,6 +6,86 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+fn configured_command(executable: &Path, config_dir: &Path) -> Command {
+    let mut command = Command::new(executable);
+    if env::home_dir().is_some_and(|home| home.join(".claude") == config_dir) {
+        command.env_remove("CLAUDE_CONFIG_DIR");
+    } else {
+        command.env("CLAUDE_CONFIG_DIR", config_dir);
+    }
+    command
+}
+
+fn executable_candidates() -> Vec<PathBuf> {
+    let name = if cfg!(windows) {
+        "claude.exe"
+    } else {
+        "claude"
+    };
+    let mut candidates: Vec<_> = env::split_paths(&env::var_os("PATH").unwrap_or_default())
+        .filter(|path| path.is_absolute())
+        .map(|path| path.join(name))
+        .collect();
+    if let Some(home) = env::home_dir() {
+        candidates.push(home.join(".local").join("bin").join(name));
+    }
+    #[cfg(windows)]
+    if let Some(local) = env::var_os("LOCALAPPDATA") {
+        let directories = |path: PathBuf| {
+            std::fs::read_dir(path)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter_map(|entry| entry.file_type().ok()?.is_dir().then(|| entry.path()))
+                .collect::<Vec<_>>()
+        };
+        let mut bundled = Vec::new();
+        for app in directories(PathBuf::from(local).join("Claude-Data")) {
+            for version in directories(app.join("claude-code")) {
+                let key: Vec<u32> = version
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .split('.')
+                    .map(|part| part.parse().unwrap_or_default())
+                    .collect();
+                for build in directories(version) {
+                    bundled.push((key.clone(), build.join(name)));
+                }
+            }
+        }
+        bundled.sort_unstable_by(|a, b| b.cmp(a));
+        candidates.extend(bundled.into_iter().map(|(_, path)| path));
+    }
+    candidates.retain(|path| path.is_file());
+    candidates
+}
+
+fn find_signed_in(config_dir: &Path) -> Result<PathBuf> {
+    let candidates = executable_candidates();
+    ensure!(
+        !candidates.is_empty(),
+        "Claude Code was not found; install it or pass --claude"
+    );
+    for path in &candidates {
+        let status = configured_command(path, config_dir)
+            .args(["auth", "status"])
+            .stdin(Stdio::null())
+            .output();
+        if status.is_ok_and(|status| {
+            status.status.success()
+                && serde_json::from_slice::<Value>(&status.stdout)
+                    .is_ok_and(|value| value["loggedIn"] == true)
+        }) {
+            return Ok(path.clone());
+        }
+    }
+    bail!(
+        "no signed-in Claude Code CLI found among {} executable(s); sign in with Claude Code or pass --claude to a configured CLI",
+        candidates.len()
+    )
+}
+
 pub fn send(
     chat: &Chat,
     config_dir: &Path,
@@ -25,11 +105,7 @@ pub fn send(
     let executable = executable.or_else(|| env::var_os("CLAUDE_CHATS_CLAUDE").map(PathBuf::from));
     let executable = match executable {
         Some(path) => std::path::absolute(path)?,
-        None => PathBuf::from(if cfg!(windows) {
-            "claude.exe"
-        } else {
-            "claude"
-        }),
+        None => find_signed_in(&config_dir)?,
     };
     #[cfg(windows)]
     ensure!(
@@ -43,9 +119,8 @@ pub fn send(
     } else {
         "default"
     };
-    let child = Command::new(&executable)
+    let child = configured_command(&executable, &config_dir)
         .current_dir(&cwd)
-        .env("CLAUDE_CONFIG_DIR", config_dir)
         .args([
             "--resume",
             &chat.source.id,

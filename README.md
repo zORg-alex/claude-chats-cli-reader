@@ -75,8 +75,11 @@ Use an idle top-level session and an authenticated Claude Code CLI.
 .\claude-chats.cmd handoff CHAT_ID "Review the retry change. Report findings and tests."
 ```
 
-Use `--claude FULL_PATH` or set `CLAUDE_CHATS_CLAUDE` if the native CLI is
-off PATH. The command uses Claude's default permission mode. Pass
+The command selects a signed-in native CLI from PATH, the user binary directory,
+or Claude Desktop's bundled CLI on Windows. Use `--claude FULL_PATH` or
+`CLAUDE_CHATS_CLAUDE` to select an executable explicitly. The default Claude
+profile uses native discovery. A custom `--home` is passed as `CLAUDE_CONFIG_DIR`.
+The command uses Claude's default permission mode. Pass
 `--accept-edits` for authorized work that requires file edits. Claude appends
 the task and result to its own session history and works in the existing
 checkout. If interrupted after launch, check the session before retrying.
