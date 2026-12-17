@@ -34,3 +34,5 @@ When the user authorizes delegation, use project and feature searches to identif
 ```
 
 The command resumes the existing session in its recorded directory and waits for Claude's report. Use it when that session is idle. It searches for a signed-in CLI, including Claude Desktop's bundled CLI on Windows. Use `--claude FULL_PATH` or `CLAUDE_CHATS_CLAUDE` for an explicit executable. If all copies are signed out, ask the user to sign in to Claude Code CLI. Use `--accept-edits` only for authorized file edits. The resumed session can write to its Claude transcript and work in its existing checkout. Before editing that same checkout, wait for the handoff and review its result and Git diff. If the command fails after starting, check the session for the task before retrying.
+
+If Claude already has the session open, the handoff fails by default. Close or switch chats first, or use `--if-open wait` with an optional `--wait-timeout SECONDS` (default 60). Use `--if-open send` only when the user explicitly accepts concurrent transcript writes. Reopen the chat in Claude Desktop to see the reply.

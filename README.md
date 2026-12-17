@@ -84,6 +84,16 @@ The command uses Claude's default permission mode. Pass
 the task and result to its own session history and works in the existing
 checkout. If interrupted after launch, check the session before retrying.
 
+The default `--if-open fail` stops if a running Claude process already holds
+the session. Close the chat or switch chats in Claude Desktop before trying again.
+`--if-open wait` polls until the process exits, for up to 60 seconds by default.
+Set `--wait-timeout SECONDS` to change that limit. `--if-open send` proceeds with
+a warning about concurrent transcript writes. Reopen the chat in Claude Desktop
+to load the handoff reply.
+
+The check uses visible process arguments. It cannot detect a process whose
+arguments are inaccessible or prevent a session from opening after the check.
+
 ## Storage and behavior
 
 The reader opens `projects/<project>/<session>.jsonl` and related

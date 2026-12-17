@@ -1,6 +1,7 @@
 mod brief;
 mod handoff;
 mod history;
+mod session_guard;
 
 use anyhow::{Context, Result, ensure};
 use clap::{CommandFactory, Parser, Subcommand};
@@ -78,6 +79,12 @@ enum Command {
         /// Use Claude Code's acceptEdits permission mode for this task
         #[arg(long)]
         accept_edits: bool,
+        /// How to handle a session already open in Claude
+        #[arg(long, value_enum, default_value = "fail")]
+        if_open: session_guard::IfOpen,
+        /// Maximum seconds to wait with --if-open wait
+        #[arg(long, default_value_t = 60)]
+        wait_timeout: u64,
     },
     /// Generate a cited handoff using local Ollama
     Brief {
@@ -462,9 +469,18 @@ fn run() -> Result<()> {
             task,
             claude,
             accept_edits,
+            if_open,
+            wait_timeout,
         } => {
-            let report = handoff::send(chat(&id)?, &home, &task, claude, accept_edits)?;
+            let chat = chat(&id)?;
+            session_guard::check(
+                &chat.source.id,
+                if_open,
+                std::time::Duration::from_secs(wait_timeout),
+            )?;
+            let report = handoff::send(chat, &home, &task, claude, accept_edits)?;
             writeln!(out, "{report}")?;
+            eprintln!("Reopen the chat in Claude Desktop to see the handoff reply.");
         }
         Command::Brief {
             id,
